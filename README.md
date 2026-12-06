@@ -19,6 +19,16 @@ uploaded, logged or transmitted.
 > `flutter test`, the Pigeon regeneration and the Android / iOS builds still
 > have to be run. See [Build and verification status](#build-and-verification-status).
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/home.png" width="280" alt="Example app home screen">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/custom-picker-settings.png" width="280" alt="Custom image picker demo settings">
+</p>
+
+The example app: demo home screen and the custom picker's configuration screen.
+
 ## Features
 
 - One API: `pickImages`, `pickVideos`, `pickMedia`, `openCamera`, `getAlbums`,
@@ -361,18 +371,6 @@ The scrolling / thumbnail benchmark on low-end devices has not been done.
 - Layout: `lib/src/{models,config,platform,permissions,camera,thumbnails,gallery,ui}`,
   Kotlin in `android/src/main/kotlin/com/iamrama/snapgallery`, Swift in
   `ios/snap_gallery/Sources/snap_gallery`.
-
-## Publishing
-
-```bash
-dart pub publish --dry-run          # first
-git tag v0.1.0 && git push origin v0.1.0   # CI publishes via OIDC
-```
-
-One-time pub.dev setup: Admin > Automated publishing > GitHub Actions,
-repository `iamrama/snap_gallery`, tag pattern `v{{version}}`, environment
-`pub.dev`. No publishing secrets are stored. See
-`.github/workflows/publish.yaml`.
 
 ## Contributing
 

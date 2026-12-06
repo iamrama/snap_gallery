@@ -57,9 +57,10 @@ class _PickDemoScreenState extends State<PickDemoScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             _Row('Picker mode', child: SegmentedButton<PickerMode>(
+              showSelectedIcon: false,
               segments: const [
-                ButtonSegment(value: PickerMode.custom, label: Text('Custom')),
-                ButtonSegment(value: PickerMode.system, label: Text('System')),
+                ButtonSegment(value: PickerMode.custom, label: Text('Custom', softWrap: false)),
+                ButtonSegment(value: PickerMode.system, label: Text('System', softWrap: false)),
               ],
               selected: {s.mode},
               onSelectionChanged: (v) => s.update(() => s.mode = v.first),
