@@ -14,11 +14,6 @@ API** and one set of result models:
 No backend, no authentication, no analytics, no network access. Photos are never
 uploaded, logged or transmitted.
 
-> **Status: 0.1.0, source-complete but not yet verified on devices.** The code
-> was written without access to a Flutter SDK, so `flutter analyze`,
-> `flutter test`, the Pigeon regeneration and the Android / iOS builds still
-> have to be run. See [Build and verification status](#build-and-verification-status).
-
 ## Screenshots
 
 <p align="center">
