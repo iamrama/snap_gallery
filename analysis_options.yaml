@@ -1,0 +1,13 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - "**/*.g.dart"
+    - "pigeons/**"
+    - "example/**"
+
+linter:
+  rules:
+    - public_member_api_docs
+    - prefer_const_constructors
+    - avoid_print

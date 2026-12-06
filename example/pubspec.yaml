@@ -1,0 +1,26 @@
+name: snapgallery_example
+description: "Demonstrates how to use the snap_gallery plugin."
+publish_to: 'none'
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # The example consumes the plugin ONLY through its public API.
+  snap_gallery:
+    path: ../
+
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  integration_test:
+    sdk: flutter
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

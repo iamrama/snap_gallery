@@ -1,0 +1,45 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Permissions used ONLY by the custom gallery (PickerMode.custom).
+
+      Apps that use PickerMode.system exclusively do not need any of them
+      (the Android Photo Picker requires no permission). Remove them from your
+      merged manifest in that case:
+
+        <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />
+        ... (see README "Permission setup")
+    -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+
+    <!-- Package visibility for the system camera and picker intents. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.VIDEO_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.provider.action.PICK_IMAGES" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- Shares camera output files with the camera app. Cache directory only. -->
+        <provider
+            android:name="com.iamrama.snapgallery.SnapGalleryFileProvider"
+            android:authorities="${applicationId}.snapgallery.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/snap_gallery_file_paths" />
+        </provider>
+    </application>
+</manifest>
