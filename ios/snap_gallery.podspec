@@ -7,7 +7,7 @@ Pod::Spec.new do |s|
   s.version          = '0.1.1'
   s.summary          = 'Customizable photo and video picker for Flutter.'
   s.description      = <<-DESC
-SnapGallery: an Instagram-inspired custom gallery (PhotoKit) and a system picker
+SnapGallery: a modern custom gallery (PhotoKit) and a system picker
 (PHPickerViewController) behind one Dart API. No network access, no tracking.
                        DESC
   s.homepage         = 'https://iamrama.co.in/'

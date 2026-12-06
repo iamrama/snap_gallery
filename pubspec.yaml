@@ -1,6 +1,6 @@
 name: snap_gallery
 description: >-
-  Pick memories. Beautifully. A customizable Instagram-inspired photo and video
+  Pick memories. Beautifully. A customizable modern photo and video
   picker for Android and iOS with a Flutter-rendered gallery (MediaStore /
   PhotoKit) and the system pickers (Android Photo Picker / PHPicker) behind one
   API. No backend, no analytics, no network.

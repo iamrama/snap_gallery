@@ -21,7 +21,7 @@ class HomeScreen extends StatelessWidget {
       _Entry(
         Icons.photo_library_outlined,
         'Custom image picker',
-        'Instagram-like gallery rendered in Flutter',
+        'Custom gallery rendered in Flutter',
         () => _go(context, PickDemoScreen(settings: settings, preset: DemoPreset.customImages, title: 'Custom image picker')),
       ),
       _Entry(

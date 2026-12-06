@@ -2,7 +2,7 @@
 
 **Pick memories. Beautifully.**
 
-SnapGallery is a customizable, Instagram-inspired photo and video picker for
+SnapGallery is a customizable, modern photo and video picker for
 Flutter on Android and iOS. It offers two picker experiences behind **one Dart
 API** and one set of result models:
 
