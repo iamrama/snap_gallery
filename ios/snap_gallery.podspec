@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'snap_gallery'
-  s.version          = '0.1.0'
+  s.version          = '0.1.1'
   s.summary          = 'Customizable photo and video picker for Flutter.'
   s.description      = <<-DESC
 SnapGallery: an Instagram-inspired custom gallery (PhotoKit) and a system picker

@@ -56,7 +56,7 @@ Web, desktop: not supported.
 
 ```yaml
 dependencies:
-  snap_gallery: ^0.1.0
+  snap_gallery: ^0.1.1
 ```
 
 ```dart
