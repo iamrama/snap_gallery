@@ -6,6 +6,7 @@ import '../thumbnails/thumbnail_loader.dart';
 import 'asset_tile.dart' show formatDuration;
 import 'gallery_style.dart';
 import 'snap_gallery_thumbnail.dart';
+import 'video_preview.dart';
 
 /// Full-screen preview of the current selection with pinch zoom, previous /
 /// next navigation, removal, reordering and confirmation.
@@ -19,7 +20,16 @@ class PreviewScreen extends StatefulWidget {
     required this.loader,
     required this.style,
     required this.initialIndex,
+    this.onEdit,
+    this.resolvePlayable,
   });
+
+  /// Opens the crop editor for a photo. When null the edit button is hidden.
+  final Future<void> Function(MediaAsset asset)? onEdit;
+
+  /// Finds a playable source for a video. When null videos only show their
+  /// poster frame.
+  final PlayableResolver? resolvePlayable;
 
   /// The selection being previewed (mutated by remove / reorder).
   final SelectionController selection;
@@ -108,6 +118,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     title: '${safeIndex + 1} of ${items.length}',
                     onBack: () => Navigator.of(context).pop(false),
                     onRemove: _removeCurrent,
+                    onEdit: widget.onEdit != null && !items[safeIndex].isVideo
+                        ? () => widget.onEdit!(items[safeIndex])
+                        : null,
                   ),
                   Expanded(
                     child: Stack(
@@ -123,8 +136,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
                             _zoomed = false;
                           }),
                           itemBuilder: (context, i) => _PreviewPage(
-                            key: ValueKey(items[i]),
+                            key: ValueKey('${items[i].id}|${_sel.displayPath(items[i])}'),
                             asset: items[i],
+                            displayPath: _sel.displayPath(items[i]),
+                            resolvePlayable: widget.resolvePlayable,
                             loader: widget.loader,
                             onZoomChanged: (z) {
                               if (z != _zoomed) setState(() => _zoomed = z);
@@ -163,9 +178,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
                           child: ReorderableListView.builder(
                             scrollDirection: Axis.horizontal,
                             itemCount: items.length,
-                            onReorder: _reorder,
+                            onReorderItem: (oldIndex, newIndex) =>
+                                _reorder(oldIndex,
+                                    newIndex > oldIndex ? newIndex + 1 : newIndex),
                             buildDefaultDragHandles: true,
-                            proxyDecorator: (child, _, __) =>
+                            proxyDecorator: (child, _, _) =>
                                 Material(color: Colors.transparent, child: child),
                             itemBuilder: (context, i) {
                               final a = items[i];
@@ -194,7 +211,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                         children: [
                                           SnapGalleryThumbnail(
                                             assetId: a.id,
-                                            filePath: a.filePath,
+                                            filePath: _sel.displayPath(a),
                                             loader: widget.loader,
                                             placeholderColor: style.colors.background,
                                           ),
@@ -259,7 +276,10 @@ class _TopBar extends StatelessWidget {
     required this.title,
     required this.onBack,
     required this.onRemove,
+    this.onEdit,
   });
+
+  final VoidCallback? onEdit;
 
   final GalleryStyle style;
   final String title;
@@ -282,6 +302,12 @@ class _TopBar extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: style.title.copyWith(color: Colors.white)),
           ),
+          if (onEdit != null)
+            IconButton(
+              tooltip: 'Crop and rotate',
+              icon: const Icon(Icons.crop_rotate, color: Colors.white),
+              onPressed: onEdit,
+            ),
           IconButton(
             tooltip: 'Remove from selection',
             icon: Icon(Icons.delete_outline, color: style.colors.error),
@@ -323,8 +349,12 @@ class _PreviewPage extends StatefulWidget {
     required this.asset,
     required this.loader,
     required this.onZoomChanged,
+    this.displayPath,
+    this.resolvePlayable,
   });
 
+  final String? displayPath;
+  final PlayableResolver? resolvePlayable;
   final MediaAsset asset;
   final ThumbnailLoader loader;
   final ValueChanged<bool> onZoomChanged;
@@ -356,6 +386,14 @@ class _PreviewPageState extends State<_PreviewPage> {
   @override
   Widget build(BuildContext context) {
     final asset = widget.asset;
+    final resolver = widget.resolvePlayable;
+    if (asset.isVideo && resolver != null) {
+      return VideoPreview(
+        asset: asset,
+        loader: widget.loader,
+        resolver: resolver,
+      );
+    }
     final size = MediaQuery.sizeOf(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final px = (size.longestSide * dpr).round().clamp(256, 2048);
@@ -375,7 +413,7 @@ class _PreviewPageState extends State<_PreviewPage> {
               children: [
                 SnapGalleryThumbnail(
                   assetId: asset.id,
-                  filePath: asset.filePath,
+                  filePath: widget.displayPath ?? asset.filePath,
                   loader: widget.loader,
                   fit: BoxFit.contain,
                   pixelSize: px,

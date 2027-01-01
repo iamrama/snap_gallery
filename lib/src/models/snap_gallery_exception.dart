@@ -22,6 +22,9 @@ enum SnapGalleryErrorCode {
   /// operation is already active.
   unavailable,
 
+  /// Every selected item broke a configured limit (see `SnapGalleryLimits`).
+  limitExceeded,
+
   /// Any other native failure. See [SnapGalleryException.details].
   unknown,
 }

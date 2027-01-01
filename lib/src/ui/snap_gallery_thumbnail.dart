@@ -89,8 +89,8 @@ class _SnapGalleryThumbnailState extends State<SnapGalleryThumbnail> {
       return Image.file(
         File(path),
         fit: widget.fit,
-        cacheWidth: 400,
-        errorBuilder: (_, __, ___) => ColoredBox(
+        cacheWidth: widget.pixelSize ?? 400,
+        errorBuilder: (_, _, _) => ColoredBox(
           color: widget.placeholderColor,
           child: const Center(child: Icon(Icons.videocam, color: Colors.white54)),
         ),

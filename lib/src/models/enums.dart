@@ -39,3 +39,14 @@ enum SortOrder {
   /// Oldest first.
   oldestFirst,
 }
+
+/// Which camera the custom gallery opens from its camera tile.
+enum CameraMode {
+  /// The platform camera app / UI (default; no extra permissions in the
+  /// plugin itself).
+  system,
+
+  /// SnapGallery's own Flutter camera screen (preview, flash, zoom, front /
+  /// rear switch, photo and video). Uses the `camera` package.
+  custom,
+}

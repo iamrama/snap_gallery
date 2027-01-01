@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import '../models/enums.dart';
 import '../models/snap_gallery_filter.dart';
+import 'media_processing_options.dart';
+import 'snap_gallery_limits.dart';
 import 'snap_gallery_theme.dart';
 
 /// How selected media is delivered.
@@ -33,6 +35,16 @@ class SnapGalleryConfig {
     this.gridColumns = 3,
     this.theme = const SnapGalleryTheme(),
     this.exportOptions = const ExportOptions(),
+    this.limits = SnapGalleryLimits.none,
+    this.processing,
+    this.hapticFeedback = true,
+    this.enableDragSelect = true,
+    this.showSortMenu = true,
+    this.showSmartAlbums = false,
+    this.groupByDate = false,
+    this.enableEditing = false,
+    this.cameraMode = CameraMode.system,
+    this.enableVideoPlayback = true,
   })  : assert(maxSelection >= 1, 'maxSelection must be at least 1'),
         assert(gridColumns >= 2 && gridColumns <= 6,
             'gridColumns must be between 2 and 6');
@@ -70,6 +82,39 @@ class SnapGalleryConfig {
   /// Result export options.
   final ExportOptions exportOptions;
 
+  /// Optional size / duration / per-type restrictions.
+  final SnapGalleryLimits limits;
+
+  /// Resize and re-encode photos before returning them. Null (default)
+  /// returns photos untouched.
+  final MediaProcessingOptions? processing;
+
+  /// Light vibration when selecting (custom mode).
+  final bool hapticFeedback;
+
+  /// Swipe horizontally across the grid to select or deselect many items
+  /// (custom mode, multiple selection only).
+  final bool enableDragSelect;
+
+  /// Show the sort / group menu in the header (custom mode).
+  final bool showSortMenu;
+
+  /// Add "All photos" and "All videos" entries to the album selector when
+  /// both media types are shown (custom mode).
+  final bool showSmartAlbums;
+
+  /// Start with the grid grouped by day, with sticky date headers.
+  final bool groupByDate;
+
+  /// Show a crop and rotate editor for photos in the preview (custom mode).
+  final bool enableEditing;
+
+  /// Camera used by the camera tile (custom mode).
+  final CameraMode cameraMode;
+
+  /// Play videos inside the preview (custom mode).
+  final bool enableVideoPlayback;
+
   /// The effective selection limit.
   int get effectiveMax => allowMultiple ? maxSelection : 1;
 
@@ -86,6 +131,17 @@ class SnapGalleryConfig {
     int? gridColumns,
     SnapGalleryTheme? theme,
     ExportOptions? exportOptions,
+    SnapGalleryLimits? limits,
+    MediaProcessingOptions? processing,
+    bool clearProcessing = false,
+    bool? hapticFeedback,
+    bool? enableDragSelect,
+    bool? showSortMenu,
+    bool? showSmartAlbums,
+    bool? groupByDate,
+    bool? enableEditing,
+    CameraMode? cameraMode,
+    bool? enableVideoPlayback,
   }) {
     return SnapGalleryConfig(
       mode: mode ?? this.mode,
@@ -99,6 +155,16 @@ class SnapGalleryConfig {
       gridColumns: gridColumns ?? this.gridColumns,
       theme: theme ?? this.theme,
       exportOptions: exportOptions ?? this.exportOptions,
+      limits: limits ?? this.limits,
+      processing: clearProcessing ? null : (processing ?? this.processing),
+      hapticFeedback: hapticFeedback ?? this.hapticFeedback,
+      enableDragSelect: enableDragSelect ?? this.enableDragSelect,
+      showSortMenu: showSortMenu ?? this.showSortMenu,
+      showSmartAlbums: showSmartAlbums ?? this.showSmartAlbums,
+      groupByDate: groupByDate ?? this.groupByDate,
+      enableEditing: enableEditing ?? this.enableEditing,
+      cameraMode: cameraMode ?? this.cameraMode,
+      enableVideoPlayback: enableVideoPlayback ?? this.enableVideoPlayback,
     );
   }
 }

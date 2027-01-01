@@ -1,10 +1,6 @@
 name: snap_gallery
-description: >-
-  Pick memories. Beautifully. A customizable modern photo and video
-  picker for Android and iOS with a Flutter-rendered gallery (MediaStore /
-  PhotoKit) and the system pickers (Android Photo Picker / PHPicker) behind one
-  API. No backend, no analytics, no network.
-version: 0.1.2
+description: Pick memories. Beautifully. A customizable photo and video picker for Android and iOS with a Flutter gallery and system pickers. No backend or network.
+version: 0.2.1
 homepage: https://iamrama.co.in/
 repository: https://github.com/iamrama/snap_gallery
 issue_tracker: https://github.com/iamrama/snap_gallery/issues
@@ -16,12 +12,15 @@ topics:
   - media
 
 environment:
-  sdk: ^3.8.0
-  flutter: '>=3.32.0'
+  sdk: ^3.12.0
+  flutter: '>=3.44.0'
 
 dependencies:
   flutter:
     sdk: flutter
+  camera: ^0.11.0
+  image: ^4.2.0
+  video_player: ^2.9.0
 
 dev_dependencies:
   flutter_test:

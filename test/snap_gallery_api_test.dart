@@ -123,9 +123,9 @@ void main() {
       await tester.tap(find.text('pick'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(AssetTile).at(2));
-      await tester.pump();
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(AssetTile).at(0));
-      await tester.pump();
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Next'));
       await tester.pumpAndSettle();
       expect(result, isNotNull);

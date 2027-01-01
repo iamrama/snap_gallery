@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../config/snap_gallery_limits.dart';
 import '../models/media_asset.dart';
 
 /// Result of [SelectionController.toggle].
@@ -12,6 +13,33 @@ enum SelectionChange {
 
   /// Nothing changed because the selection limit was reached.
   limitReached,
+
+  /// Nothing changed because the asset breaks a configured limit; see
+  /// [SelectionController.lastViolation].
+  rejected,
+}
+
+/// A cropped / rotated copy of a selected photo.
+class EditedMedia {
+  /// Creates an edit record.
+  const EditedMedia({
+    required this.path,
+    required this.width,
+    required this.height,
+    required this.sizeBytes,
+  });
+
+  /// File holding the edited photo.
+  final String path;
+
+  /// Pixel width.
+  final int width;
+
+  /// Pixel height.
+  final int height;
+
+  /// File size in bytes.
+  final int sizeBytes;
 }
 
 /// Pure selection logic: ordered, bounded, de-duplicated by asset id.
@@ -21,8 +49,40 @@ enum SelectionChange {
 class SelectionController extends ChangeNotifier {
   /// Creates a controller allowing at most [maxCount] items. With
   /// [allowMultiple] false a new selection replaces the previous one.
-  SelectionController({required this.maxCount, this.allowMultiple = true})
-      : assert(maxCount >= 1);
+  SelectionController({
+    required this.maxCount,
+    this.allowMultiple = true,
+    this.limits = SnapGalleryLimits.none,
+  }) : assert(maxCount >= 1);
+
+  /// Extra restrictions applied before an asset is added.
+  final SnapGalleryLimits limits;
+
+  /// The reason the last [toggle] / [select] returned
+  /// [SelectionChange.rejected].
+  LimitViolation? get lastViolation => _lastViolation;
+  LimitViolation? _lastViolation;
+
+  final Map<String, EditedMedia> _edits = <String, EditedMedia>{};
+
+  /// The edit stored for [asset], if any.
+  EditedMedia? editOf(MediaAsset asset) => _edits[asset.id];
+
+  /// File to display for [asset]: the edited copy, else its own file path.
+  String? displayPath(MediaAsset asset) =>
+      _edits[asset.id]?.path ?? asset.filePath;
+
+  /// Remembers an edited copy of [asset].
+  void setEdit(MediaAsset asset, EditedMedia edit) {
+    _edits[asset.id] = edit;
+    notifyListeners();
+  }
+
+  /// Number of selected photos.
+  int get imageCount => _items.where((a) => !a.isVideo).length;
+
+  /// Number of selected videos.
+  int get videoCount => _items.where((a) => a.isVideo).length;
 
   /// Maximum number of selected items.
   final int maxCount;
@@ -60,17 +120,40 @@ class SelectionController extends ChangeNotifier {
     final index = indexOf(asset);
     if (index >= 0) {
       _items.removeAt(index);
+      _edits.remove(asset.id);
       notifyListeners();
       return SelectionChange.removed;
     }
+    return select(asset);
+  }
+
+  /// Adds [asset] when it is not selected yet (never removes).
+  SelectionChange select(MediaAsset asset) {
+    if (contains(asset)) return SelectionChange.added;
+    _lastViolation = null;
     if (!allowMultiple) {
+      final violation = limits.checkAsset(asset);
+      if (violation != null) {
+        _lastViolation = violation;
+        return SelectionChange.rejected;
+      }
       _items
         ..clear()
         ..add(asset);
+      _edits.clear();
       notifyListeners();
       return SelectionChange.added;
     }
     if (_items.length >= maxCount) return SelectionChange.limitReached;
+    final violation = limits.checkAsset(
+      asset,
+      imagesSelected: imageCount,
+      videosSelected: videoCount,
+    );
+    if (violation != null) {
+      _lastViolation = violation;
+      return SelectionChange.rejected;
+    }
     _items.add(asset);
     notifyListeners();
     return SelectionChange.added;
@@ -87,6 +170,7 @@ class SelectionController extends ChangeNotifier {
     final index = indexOf(asset);
     if (index < 0) return;
     _items.removeAt(index);
+    _edits.remove(asset.id);
     notifyListeners();
   }
 
@@ -109,6 +193,7 @@ class SelectionController extends ChangeNotifier {
   int retainLibraryIds(Set<String> validIds) {
     final before = _items.length;
     _items.removeWhere((a) => !a.isCaptured && !validIds.contains(a.id));
+    _edits.removeWhere((id, _) => !_items.any((a) => a.id == id));
     final removed = before - _items.length;
     if (removed > 0) notifyListeners();
     return removed;
@@ -118,6 +203,7 @@ class SelectionController extends ChangeNotifier {
   void clear() {
     if (_items.isEmpty) return;
     _items.clear();
+    _edits.clear();
     notifyListeners();
   }
 }

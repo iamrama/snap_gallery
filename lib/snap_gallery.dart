@@ -3,7 +3,9 @@
 /// Pick memories. Beautifully.
 library;
 
+export 'src/config/media_processing_options.dart';
 export 'src/config/snap_gallery_config.dart';
+export 'src/config/snap_gallery_limits.dart';
 export 'src/config/snap_gallery_theme.dart';
 export 'src/models/enums.dart';
 export 'src/models/media_album.dart';

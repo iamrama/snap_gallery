@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../config/snap_gallery_config.dart';
+import '../processing/result_pipeline.dart';
 import '../models/enums.dart';
 import '../models/media_album.dart';
 import '../models/media_asset.dart';
@@ -13,6 +14,8 @@ import '../models/snap_gallery_filter.dart';
 import '../models/snap_gallery_result.dart';
 import '../platform/snap_gallery_platform.dart';
 import '../thumbnails/thumbnail_loader.dart';
+import 'asset_grouping.dart';
+import 'playable_source.dart';
 import 'selection_controller.dart';
 
 /// High-level state of the gallery screen.
@@ -36,6 +39,9 @@ enum GalleryStatus {
   error,
 }
 
+const String _smartPhotosId = '__smart_photos__';
+const String _smartVideosId = '__smart_videos__';
+
 /// State holder for the custom gallery. Owns paging, album switching,
 /// permission flow and the [SelectionController]. UI-free.
 class GalleryController extends ChangeNotifier {
@@ -49,8 +55,11 @@ class GalleryController extends ChangeNotifier {
         selection = SelectionController(
           maxCount: config.effectiveMax,
           allowMultiple: config.allowMultiple,
+          limits: config.limits,
         ),
-        _filter = config.filter;
+        _filter = config.filter,
+        _baseMediaType = config.filter.mediaType,
+        _groupByDate = config.groupByDate;
 
   /// Platform access.
   final SnapGalleryPlatform platform;
@@ -68,6 +77,10 @@ class GalleryController extends ChangeNotifier {
   final Duration searchDebounce;
 
   SnapGalleryFilter _filter;
+  final PickerMediaType _baseMediaType;
+  bool _groupByDate;
+  List<MediaAlbum> _smartAlbums = const <MediaAlbum>[];
+  final Map<String, String> _editSources = <String, String>{};
   GalleryStatus _status = GalleryStatus.initializing;
   MediaPermissionStatus _permission = MediaPermissionStatus.notDetermined;
   List<MediaAlbum> _albums = const <MediaAlbum>[];
@@ -93,8 +106,26 @@ class GalleryController extends ChangeNotifier {
   /// Current permission.
   MediaPermissionStatus get permission => _permission;
 
-  /// Available albums.
-  List<MediaAlbum> get albums => _albums;
+  /// Available albums. With `SnapGalleryConfig.showSmartAlbums` the
+  /// "All photos" / "All videos" entries follow the "Recent" album.
+  List<MediaAlbum> get albums {
+    if (_smartAlbums.isEmpty) return _albums;
+    final at = _albums.indexWhere((a) => a.isRecent);
+    return <MediaAlbum>[
+      ..._albums.take(at + 1),
+      ..._smartAlbums,
+      ..._albums.skip(at + 1),
+    ];
+  }
+
+  /// Current sort order.
+  SortOrder get sort => _filter.sort;
+
+  /// Whether the grid is grouped by day.
+  bool get groupByDate => _groupByDate;
+
+  /// The loaded assets split into day groups (see [groupByDate]).
+  List<AssetGroup> get assetGroups => groupAssetsByDay(_assets);
 
   /// Selected album, or null for "Recent".
   MediaAlbum? get album => _album;
@@ -195,11 +226,48 @@ class GalleryController extends ChangeNotifier {
     }
   }
 
+  Future<void> _loadSmartAlbums() async {
+    if (!config.showSmartAlbums || _baseMediaType != PickerMediaType.imagesAndVideos) {
+      _smartAlbums = const <MediaAlbum>[];
+      return;
+    }
+    Future<MediaAlbum?> build(String id, String name, PickerMediaType type) async {
+      try {
+        final page = await platform.getAssets(
+          _filter.copyWith(
+            mediaType: type,
+            clearAlbum: true,
+            clearSearch: true,
+            pageSize: 1,
+          ),
+          requestId: _newRequestId(),
+        );
+        if (page.totalCount <= 0 && page.items.isEmpty) return null;
+        return MediaAlbum(
+          id: id,
+          name: name,
+          assetCount: page.totalCount > 0 ? page.totalCount : page.items.length,
+          coverAssetId: page.items.isEmpty ? null : page.items.first.id,
+        );
+      } on SnapGalleryException {
+        return null;
+      }
+    }
+
+    final photos = await build(_smartPhotosId, 'All photos', PickerMediaType.images);
+    final videos = await build(_smartVideosId, 'All videos', PickerMediaType.videos);
+    _smartAlbums = <MediaAlbum>[
+      ?photos,
+      ?videos,
+    ];
+  }
+
   Future<void> _loadAlbums() async {
     if (!config.showAlbums) return;
     try {
-      _albums = await platform.getAlbums(_filter.mediaType);
-      if (_album != null && !_albums.contains(_album)) _album = null;
+      _albums = await platform.getAlbums(_baseMediaType);
+      await _loadSmartAlbums();
+      if (_album != null && !albums.contains(_album)) _album = null;
       if (_album == null && _filter.albumId != null) {
         for (final a in _albums) {
           if (a.id == _filter.albumId) _album = a;
@@ -291,15 +359,40 @@ class GalleryController extends ChangeNotifier {
   /// Switches album. The current selection is kept.
   Future<void> selectAlbum(MediaAlbum? album) async {
     final target = (album == null || album.isRecent) ? null : album;
+    final smartType = album?.id == _smartPhotosId
+        ? PickerMediaType.images
+        : album?.id == _smartVideosId
+            ? PickerMediaType.videos
+            : null;
     _album = target;
     _filter = _filter.copyWith(
-      albumId: target?.id,
-      clearAlbum: target == null,
+      mediaType: smartType ?? _baseMediaType,
+      albumId: smartType == null ? target?.id : null,
+      clearAlbum: smartType != null || target == null,
     );
     _assets.clear();
     _cursor = null;
     _hasMore = false;
     await refresh();
+  }
+
+  // ------------------------------------------------------ sort / group
+
+  /// Changes the sort order and reloads.
+  Future<void> setSort(SortOrder order) async {
+    if (order == _filter.sort) return;
+    _filter = _filter.copyWith(sort: order);
+    _assets.clear();
+    _cursor = null;
+    _hasMore = false;
+    await refresh();
+  }
+
+  /// Turns day grouping on or off.
+  void setGroupByDate(bool value) {
+    if (value == _groupByDate) return;
+    _groupByDate = value;
+    _notify();
   }
 
   // ---------------------------------------------------------- search
@@ -354,6 +447,14 @@ class GalleryController extends ChangeNotifier {
       preferFrontCamera: false,
     );
     if (media == null || _disposed) return null;
+    addCaptured(media);
+    return media;
+  }
+
+  /// Adds a photo or video captured by a camera to the selection. Returns
+  /// the selection outcome; [SelectionChange.rejected] means a configured
+  /// limit refused it (see `selection.lastViolation`).
+  SelectionChange addCaptured(PickedMedia media) {
     _captured[media.id] = media;
     final asset = MediaAsset(
       id: media.id,
@@ -368,8 +469,62 @@ class GalleryController extends ChangeNotifier {
       filePath: media.path,
     );
     if (!config.allowMultiple) selection.clear();
-    selection.add(asset);
-    return media;
+    final change = selection.select(asset);
+    if (change != SelectionChange.added) _captured.remove(media.id);
+    return change;
+  }
+
+  // ------------------------------------------------- editing / playback
+
+  /// A local file of [asset] to edit, exporting it first when it lives in
+  /// the media library. Null if it cannot be read.
+  Future<String?> pathForEditing(MediaAsset asset) async {
+    final own = asset.filePath;
+    if (own != null) return own;
+    final cached = _editSources[asset.id];
+    if (cached != null) return cached;
+    final picked = await platform.loadSelectedMedia(<String>[asset.id]);
+    if (picked.isEmpty) return null;
+    final exported = await platform.exportToCache(<String>[picked.first.uri]);
+    final path = exported.isEmpty ? null : exported.first.path;
+    if (path != null) _editSources[asset.id] = path;
+    return path;
+  }
+
+  /// Stores a cropped / rotated copy of [asset]; it replaces the original
+  /// in the final result.
+  void applyEdit(MediaAsset asset, EditedMedia edit) =>
+      selection.setEdit(asset, edit);
+
+  /// Resolves where [asset] (a video) can be played from.
+  Future<PlayableSource?> resolvePlayable(MediaAsset asset) async {
+    final own = asset.filePath;
+    if (own != null) return PlayableSource.file(own);
+    final picked = await platform.loadSelectedMedia(<String>[asset.id]);
+    if (picked.isEmpty) return null;
+    final uri = picked.first.uri;
+    if (uri.startsWith('content://')) {
+      return PlayableSource.content(Uri.parse(uri));
+    }
+    final exported = await platform.exportToCache(<String>[uri]);
+    final path = exported.isEmpty ? null : exported.first.path;
+    return path == null ? null : PlayableSource.file(path);
+  }
+
+  PickedMedia _withEdit(PickedMedia media, EditedMedia edit) {
+    final dot = edit.path.lastIndexOf('.');
+    final ext = dot < 0 ? '' : edit.path.substring(dot + 1).toLowerCase();
+    final slash = edit.path.lastIndexOf(RegExp(r'[\\/]'));
+    return media.copyWith(
+      uri: Uri.file(edit.path).toString(),
+      path: edit.path,
+      name: edit.path.substring(slash + 1),
+      mimeType: ext == 'png' ? 'image/png' : 'image/jpeg',
+      width: edit.width,
+      height: edit.height,
+      sizeBytes: edit.sizeBytes,
+      isTemporary: true,
+    );
   }
 
   // ---------------------------------------------------------- result
@@ -388,8 +543,14 @@ class GalleryController extends ChangeNotifier {
         loaded[m.id] = m;
       }
     }
+    final editedIds = <String>{
+      for (final a in selection.items)
+        if (selection.editOf(a) != null) a.id,
+    };
     if (config.exportOptions.copyToCache && loaded.isNotEmpty) {
-      final entries = loaded.entries.toList(growable: false);
+      final entries = loaded.entries
+          .where((e) => !editedIds.contains(e.key))
+          .toList(growable: false);
       final exported =
           await platform.exportToCache(entries.map((e) => e.value.uri).toList());
       for (var i = 0; i < entries.length && i < exported.length; i++) {
@@ -398,8 +559,11 @@ class GalleryController extends ChangeNotifier {
     }
     final ordered = <PickedMedia>[];
     for (final item in selection.items) {
-      final media = item.isCaptured ? _captured[item.id] : loaded[item.id];
-      if (media != null) ordered.add(media);
+      var media = item.isCaptured ? _captured[item.id] : loaded[item.id];
+      if (media == null) continue;
+      final edit = selection.editOf(item);
+      if (edit != null) media = _withEdit(media, edit);
+      ordered.add(media);
     }
     if (ordered.isEmpty && selection.items.isNotEmpty) {
       throw const SnapGalleryException(
@@ -407,7 +571,8 @@ class GalleryController extends ChangeNotifier {
         'None of the selected items exist any more.',
       );
     }
-    return SnapGalleryResult(items: ordered, mode: PickerMode.custom);
+    return ResultPipeline(platform: platform, config: config)
+        .finalize(ordered, mode: PickerMode.custom);
   }
 
   @override

@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -14,6 +12,8 @@ import 'models/snap_gallery_exception.dart';
 import 'models/snap_gallery_filter.dart';
 import 'models/snap_gallery_result.dart';
 import 'permissions/permission_service.dart';
+import 'processing/image_processor.dart';
+import 'processing/result_pipeline.dart';
 import 'platform/platform_registry.dart';
 import 'platform/snap_gallery_platform.dart';
 import 'ui/gallery_screen.dart';
@@ -149,7 +149,10 @@ abstract final class SnapGallery {
   }
 
   /// Deletes every file created by the export cache and camera.
-  static Future<void> clearCache() => _platform.clearExportCache();
+  static Future<void> clearCache() async {
+    await _platform.clearExportCache();
+    await clearProcessedFiles();
+  }
 
   /// Emits when the device media library changes while the app is running.
   static Stream<void> get libraryChanges => _platform.libraryChanges;
@@ -182,7 +185,8 @@ abstract final class SnapGallery {
         copyToCache: config.exportOptions.copyToCache,
       );
       if (items == null) return null;
-      return SnapGalleryResult(items: items, mode: PickerMode.system);
+      return ResultPipeline(platform: _platform, config: config)
+          .finalize(items, mode: PickerMode.system);
     }
     if (!context.mounted) return null;
     return Navigator.of(context, rootNavigator: true).push<SnapGalleryResult>(

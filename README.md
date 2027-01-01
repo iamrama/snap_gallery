@@ -37,6 +37,10 @@ The example app: demo home screen and the custom picker's configuration screen.
 - Cursor pagination (default page size 60); thousands of assets are browsed
   without loading them all into memory. Thumbnails come from native thumbnail
   APIs and are held in a bounded LRU cache.
+- Limits (file size, video length, photos / videos per pick), photo
+  compression and resizing, a crop and rotate editor, an optional Flutter
+  camera, in-app video preview, smart albums, sort and group by day,
+  swipe-to-select and haptics. See [Advanced features](#advanced-features).
 - Dark (default), light, system and fully custom themes.
 - Type-safe Pigeon platform channel; native errors surface as
   `SnapGalleryException` with a stable error code.
@@ -56,7 +60,7 @@ Web, desktop: not supported.
 
 ```yaml
 dependencies:
-  snap_gallery: ^0.1.2
+  snap_gallery: ^0.2.0
 ```
 
 ```dart
@@ -129,8 +133,8 @@ final first = videos?.items.first;
 print(first?.duration);
 ```
 
-Video preview shows the poster frame and duration; in-app playback is not
-included in this release.
+The preview shows the poster frame and duration; tap play to watch the video
+in the app (see [Advanced features](#advanced-features)).
 
 ### Album browsing
 
@@ -161,8 +165,10 @@ final photo = await SnapGallery.openCamera();          // null if cancelled
 final video = await SnapGallery.openCamera(captureVideo: true);
 ```
 
-The system camera UI is used (live preview, front / rear switching, flash,
-retake / use). The file is written to the app cache, not to the photo library.
+`SnapGallery.openCamera` uses the system camera UI (live preview, front / rear
+switching, flash, retake / use). The file is written to the app cache, not to
+the photo library. The custom gallery's camera tile can use SnapGallery's own
+camera instead (`cameraMode: CameraMode.custom`).
 In the custom gallery the camera tile appends the capture to the current
 selection.
 
@@ -178,6 +184,77 @@ await SnapGallery.clearCache(); // delete every exported / captured file
 ```
 
 `ExportOptions(copyToCache: true)` does the same automatically when picking.
+
+## Advanced features
+
+Every option below is off by default or harmless when unused. They live on
+`SnapGalleryConfig`; everything except the gallery-only items also works with
+`PickerMode.system`.
+
+```dart
+final result = await SnapGallery.pickMedia(
+  context,
+  config: SnapGalleryConfig(
+    maxSelection: 6,
+    // Limits: refused items show a message in the custom gallery and are
+    // reported in `result.rejected` for the system picker.
+    limits: const SnapGalleryLimits(
+      maxFileSizeBytes: 10 * 1024 * 1024,
+      maxVideoDuration: Duration(seconds: 60),
+      maxVideos: 2,
+    ),
+    // Resize and re-encode photos (a temporary copy; originals are untouched).
+    processing: const MediaProcessingOptions(
+      maxWidth: 1600,
+      maxHeight: 1600,
+      quality: 82,
+    ),
+    // Custom gallery only:
+    showSmartAlbums: true,   // "All photos" / "All videos" in the album sheet
+    groupByDate: true,       // sticky day headers; also in the sort menu
+    enableEditing: true,     // crop and rotate in the preview
+    cameraMode: CameraMode.custom, // SnapGallery's own Flutter camera
+    enableDragSelect: true,  // swipe across tiles to select / deselect
+    hapticFeedback: true,
+  ),
+);
+for (final r in result?.rejected ?? const <RejectedMedia>[]) {
+  debugPrint('${r.media.name}: ${r.violation.message}');
+}
+```
+
+- **Limits.** `SnapGalleryLimits` supports a maximum file size, minimum and
+  maximum video length, and separate photo and video counts. The custom
+  gallery refuses an item as soon as it is tapped. Items whose size is unknown
+  while browsing are re-checked when you confirm, and items that break a limit
+  end up in `SnapGalleryResult.rejected`. If every item is refused,
+  `SnapGalleryException` with `SnapGalleryErrorCode.limitExceeded` is thrown.
+- **Compression and resize.** `MediaProcessingOptions` limits the longest side
+  and sets JPEG quality (or PNG output). Only photos are processed; a photo that
+  cannot be decoded is returned unchanged. Output files are temporary and are
+  removed by `SnapGallery.clearCache()`.
+- **Crop and rotate.** With `enableEditing`, the preview shows an edit button
+  for photos. Free crop, 1:1, 4:3, 3:4, 16:9 and 9:16 presets and 90-degree
+  rotation. The edited copy replaces the original in the result.
+- **Smart albums, sort and group.** The header sort menu switches between
+  newest and oldest first and turns day grouping on or off.
+- **Drag to select.** Swipe horizontally starting on a tile; the first tile
+  decides whether the swipe selects or deselects.
+- **In-app video preview.** Videos play inside the preview (tap play). Nothing
+  is loaded until you tap. Turn off with `enableVideoPlayback: false`.
+- **SnapGallery camera.** `CameraMode.custom` opens a Flutter camera screen
+  (preview, flash, pinch zoom, tap to focus, front / rear switch, photo and
+  video) built on the `camera` package. It needs these permissions:
+  - iOS: `NSCameraUsageDescription`, plus `NSMicrophoneUsageDescription` for
+    video.
+  - Android: `CAMERA`, plus `RECORD_AUDIO` for video, declared in your app
+    manifest if they are not already merged in. **Once your app declares
+    `CAMERA`, the Android system camera (`CameraMode.system`) only works after
+    the permission has been granted**, so pick one camera mode per app, or
+    request the permission yourself first.
+
+New dependencies in 0.2: `camera`, `video_player` (first-party Flutter
+plugins) and the pure Dart `image` package (used only to encode JPEG).
 
 ## Permission setup
 
@@ -289,10 +366,21 @@ Error codes: `permissionDenied`, `cameraUnavailable`, `assetNotFound`,
 
 ## Known limitations
 
-- **Camera UI is the system camera**, not a Flutter-rendered viewfinder. Preview,
-  flip, flash and retake / use are provided by the OS UI.
-- **No image editing or cropping** in this release (by design).
-- **No in-app video playback** in preview (poster frame only).
+- **Camera UI is the system camera by default.** `CameraMode.custom` is
+  opt-in and built on the `camera` package; it has no timer, filters or
+  resolution picker.
+- **Editing is crop and rotate only** (no filters, drawing or video trimming).
+  The editor works on a copy decoded at up to 4096 px on the longest side.
+- **Video preview** plays through `video_player`. iOS videos are copied to the
+  cache first, which can take a moment for long clips. Compression, resizing and
+  editing apply to photos only.
+- **Compression** decodes with the platform codec (so HEIC works on iOS) and
+  encodes JPEG in Dart; it is slower than native encoders on large photos.
+- **Limits in the system picker** cannot stop the OS picker from showing an
+  item; they are applied afterwards and refused items are listed in
+  `SnapGalleryResult.rejected`.
+- **Android size limits** for library photos are known while browsing only
+  when MediaStore reports a size; others are checked when you confirm.
 - **iOS custom mode:** `sizeBytes` and `mimeType` are exact only after export
   (PhotoKit does not expose file size without reading the resource); the
   asset `name` is empty in grid pages and resolved when the selection is

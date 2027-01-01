@@ -6,6 +6,7 @@ import 'gallery_style.dart';
 import 'selection_badge.dart';
 import 'snap_gallery_thumbnail.dart';
 
+/// Formats [d] as `m:ss`, or `h:mm:ss` for an hour or more.
 String formatDuration(Duration d) {
   final total = d.inSeconds;
   final h = total ~/ 3600;

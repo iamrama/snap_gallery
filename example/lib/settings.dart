@@ -18,6 +18,21 @@ class ExampleSettings extends ChangeNotifier {
   int gridColumns = 3;
   bool copyToCache = true;
 
+  // Added in 0.2.0
+  bool limitFileSize = false;
+  bool limitVideoLength = false;
+  int maxFileSizeMb = 5;
+  int maxVideoSeconds = 30;
+  bool compress = false;
+  int maxSide = 1280;
+  int quality = 80;
+  bool smartAlbums = true;
+  bool groupByDate = false;
+  bool enableEditing = true;
+  bool customCamera = true;
+  bool dragSelect = true;
+  bool haptics = true;
+
   SnapGalleryThemeMode themeMode = SnapGalleryThemeMode.dark;
   Color primary = const Color(0xFF3B82F6);
   SelectionIndicatorShape indicatorShape = SelectionIndicatorShape.circle;
@@ -83,6 +98,24 @@ class ExampleSettings extends ChangeNotifier {
         gridColumns: gridColumns,
         theme: theme,
         exportOptions: ExportOptions(copyToCache: copyToCache),
+        limits: SnapGalleryLimits(
+          maxFileSizeBytes: limitFileSize ? maxFileSizeMb * 1024 * 1024 : null,
+          maxVideoDuration:
+              limitVideoLength ? Duration(seconds: maxVideoSeconds) : null,
+        ),
+        processing: compress
+            ? MediaProcessingOptions(
+                maxWidth: maxSide,
+                maxHeight: maxSide,
+                quality: quality,
+              )
+            : null,
+        showSmartAlbums: smartAlbums,
+        groupByDate: groupByDate,
+        enableEditing: enableEditing,
+        cameraMode: customCamera ? CameraMode.custom : CameraMode.system,
+        enableDragSelect: dragSelect,
+        hapticFeedback: haptics,
       );
 
   /// Calls the public API that matches the configured media type.

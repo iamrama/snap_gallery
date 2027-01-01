@@ -1,3 +1,4 @@
+import '../config/snap_gallery_limits.dart';
 import 'enums.dart';
 import 'picked_media.dart';
 
@@ -5,11 +6,19 @@ import 'picked_media.dart';
 /// instead of a [SnapGalleryResult].
 class SnapGalleryResult {
   /// Creates a [SnapGalleryResult]. [items] is copied and made unmodifiable.
-  SnapGalleryResult({required List<PickedMedia> items, required this.mode})
-      : items = List<PickedMedia>.unmodifiable(items);
+  SnapGalleryResult({
+    required List<PickedMedia> items,
+    required this.mode,
+    List<RejectedMedia> rejected = const <RejectedMedia>[],
+  })  : items = List<PickedMedia>.unmodifiable(items),
+        rejected = List<RejectedMedia>.unmodifiable(rejected);
 
   /// Selected media in the order the user selected them.
   final List<PickedMedia> items;
+
+  /// Items that were dropped because they broke a limit from
+  /// `SnapGalleryConfig.limits`. Empty when nothing was dropped.
+  final List<RejectedMedia> rejected;
 
   /// Which picker produced the result.
   final PickerMode mode;

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.0
+
+- Limits: `SnapGalleryLimits` (maximum file size, minimum / maximum video
+  length, maximum photos and videos). Refused items are explained in the
+  custom gallery and reported in `SnapGalleryResult.rejected`; new error code
+  `SnapGalleryErrorCode.limitExceeded`.
+- Photo processing: `MediaProcessingOptions` (maximum width / height, JPEG
+  quality, JPEG or PNG output).
+- Crop and rotate editor (`enableEditing`) with free and fixed aspect presets.
+- Smart albums ("All photos", "All videos"), sort menu (newest / oldest) and
+  grouping by day with sticky headers.
+- Drag-to-select across the grid; `hapticFeedback` option.
+- Optional Flutter camera screen (`CameraMode.custom`) built on `camera`.
+- In-app video preview with seek bar, built on `video_player`.
+- New dependencies: `camera`, `video_player`, `image`.
+- None of the new options changes the default behaviour of 0.1.x.
+
 ## 0.1.2
 
 Initial development release.

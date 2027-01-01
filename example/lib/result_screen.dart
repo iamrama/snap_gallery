@@ -82,6 +82,14 @@ class _ResultScreenState extends State<ResultScreen> {
                   Text('Selection count: ${_items.length}'),
                   Text('Picker mode: ${widget.result.mode.name}'),
                   Text('Total size: ${formatBytes(total)}'),
+                  if (widget.result.rejected.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('Rejected by limits: ${widget.result.rejected.length}',
+                        style: const TextStyle(color: Color(0xFFF05252))),
+                    for (final r in widget.result.rejected)
+                      Text('- ${r.media.name}: ${r.violation.message}',
+                          style: const TextStyle(fontSize: 12)),
+                  ],
                 ],
               ),
             ),
